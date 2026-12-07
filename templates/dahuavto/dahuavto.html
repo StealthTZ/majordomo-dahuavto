@@ -1,0 +1,812 @@
+<div class="dv" id="dvApp" data-url="?dvx=1" data-tab="[#TAB#]">
+<style>
+.dv{--dv-brass:#D9A21B;--dv-brass-ink:#2A1E00;--dv-ok:#2F9E6E;--dv-bad:#D2483F;--dv-line:rgba(128,128,128,.32);--dv-tint:rgba(128,128,128,.1);
+  container-type:inline-size;max-width:1100px;font-size:15px;line-height:1.5;color:inherit;font-variant-numeric:tabular-nums}
+.dv *{box-sizing:border-box}
+.dv [hidden]{display:none!important}
+.dv ul,.dv ol{margin-top:0}
+.dv button:focus-visible,.dv input:focus-visible,.dv select:focus-visible,.dv a:focus-visible{outline:2px solid var(--dv-brass);outline-offset:2px}
+
+.dv-head{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:4px 0 14px}
+.dv-name{font-size:22px;font-weight:600;line-height:1.2;margin-right:auto}
+.dv-meta{font-size:14px;opacity:.65;white-space:nowrap}
+.dv-badge{padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.4;background:var(--dv-tint);white-space:nowrap}
+.dv-badge.ok{background:rgba(47,158,110,.16);color:var(--dv-ok)}
+.dv-badge.bad{background:rgba(210,72,63,.14);color:var(--dv-bad)}
+.dv-note{padding:10px 14px;border-radius:10px;background:var(--dv-tint);margin:0 0 16px}
+.dv-note.bad{background:rgba(210,72,63,.12)}
+.dv-note.ok{background:rgba(47,158,110,.14)}
+.dv-note:empty{display:none}
+
+.dv-tabs{display:flex;gap:4px;border-bottom:1px solid var(--dv-line);margin:0 0 20px;overflow-x:auto;scrollbar-width:none}
+.dv-tabs button{appearance:none;background:none;border:0;border-bottom:3px solid transparent;color:inherit;font:inherit;font-weight:600;line-height:1.4;
+  padding:10px 14px;height:44px;opacity:.6;cursor:pointer;margin-bottom:-1px;white-space:nowrap;flex:none}
+.dv-tabs button[aria-selected="true"]{opacity:1;border-bottom-color:var(--dv-brass)}
+
+.dv-top{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start;margin-bottom:28px}
+.dv-visitor{position:relative;margin:0;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;transition:box-shadow .2s}
+.dv-visitor img{display:block;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+.dv-visitor-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#bbb}
+.dv-caption{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;font-size:13px;line-height:1.5}
+.dv-caption:empty{display:none}
+.dv.is-ring .dv-visitor{box-shadow:0 0 0 4px var(--dv-brass)}
+.dv.is-talk .dv-visitor{box-shadow:0 0 0 4px var(--dv-ok)}
+
+.dv-status{font-size:30px;font-weight:600;line-height:1.15;letter-spacing:-.01em;margin:0 0 14px;display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.dv-dot{width:12px;height:12px;border-radius:50%;background:var(--dv-line);flex:none}
+.dv.is-ring .dv-status{color:var(--dv-brass)}
+.dv.is-ring .dv-dot{background:var(--dv-brass);animation:dv-pulse 1s ease-in-out infinite}
+.dv.is-talk .dv-dot{background:var(--dv-ok)}
+@keyframes dv-pulse{50%{transform:scale(1.7);opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dv.is-ring .dv-dot{animation:none}}
+.dv-facts{margin:0 0 16px;padding:0;list-style:none}
+.dv-facts li{padding:9px 0;border-top:1px solid var(--dv-line)}
+.dv-facts li:last-child{border-bottom:1px solid var(--dv-line)}
+
+.dv-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 8px}
+.dv-actions:empty{display:none}
+.dv-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:15px;font-weight:600;line-height:1.2;color:inherit;
+  background:var(--dv-tint);border:1px solid var(--dv-line);border-radius:10px;height:40px;padding:0 16px;white-space:nowrap;cursor:pointer;max-width:100%}
+.dv-btn:hover{background:rgba(128,128,128,.2)}
+.dv-btn:disabled{opacity:.5;cursor:default}
+.dv-btn.primary{background:var(--dv-brass);border-color:var(--dv-brass);color:var(--dv-brass-ink);height:44px}
+.dv-btn.primary:hover{filter:brightness(1.06);background:var(--dv-brass)}
+.dv-msg{font-size:14px;margin:8px 0 0}
+.dv-msg:empty{display:none}
+.dv-msg.ok{color:var(--dv-ok)}
+.dv-msg.bad{color:var(--dv-bad)}
+.dv-hint{font-size:13px;line-height:1.45;opacity:.7;margin-top:6px}
+.dv-hint:empty{display:none}
+
+.dv-h{font-size:17px;font-weight:600;line-height:1.3;margin:0 0 8px}
+.dv-events{list-style:none;margin:0;padding:0}
+.dv-events li{display:grid;grid-template-columns:8.6em 1.6em minmax(0,1fr) 64px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--dv-line);min-height:57px}
+.dv-events time{opacity:.65;font-size:14px;white-space:nowrap}
+.dv-events .dv-ico{top:0;text-align:center}
+.dv-events .t-missed .dv-ico,.dv-events .t-link .dv-ico{color:var(--dv-bad)}
+.dv-events .t-door .dv-ico,.dv-events .t-answer .dv-ico{color:var(--dv-ok)}
+.dv-events .t-ring .dv-ico,.dv-events .t-voice .dv-ico{color:var(--dv-brass)}
+.dv-thumb{display:block;width:64px;height:36px;border-radius:6px;overflow:hidden;background:#000;cursor:zoom-in;grid-column:4}
+.dv-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dv-empty{padding:18px 0;opacity:.7;border-top:1px solid var(--dv-line)}
+.dv-foot{font-size:13px;line-height:1.45;opacity:.7;margin-top:14px}
+
+.dv-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.dv-chip{appearance:none;font:inherit;font-size:14px;font-weight:600;line-height:1.2;color:inherit;background:transparent;border:1px solid var(--dv-line);border-radius:999px;padding:0 14px;height:36px;cursor:pointer;white-space:nowrap}
+.dv-chip[aria-pressed="true"]{background:var(--dv-brass);border-color:var(--dv-brass);color:var(--dv-brass-ink)}
+
+.dv-set{border:0;padding:20px 0 0;margin:0 0 22px;min-width:0;border-top:1px solid var(--dv-line)}
+.dv-set:first-of-type{border-top:0;padding-top:0}
+.dv-set legend{float:left;width:100%;font-size:17px;font-weight:600;line-height:1.3;border:0;margin:0 0 14px;padding:0;color:inherit}
+.dv-set>*{clear:both}
+.dv-field.wide{grid-column:span 2}
+.dv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px 20px;align-items:start}
+.dv-field{min-width:0}
+.dv-field label{display:block;max-width:100%;font-weight:600;font-size:14px;line-height:1.4;margin:0 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dv-field input[type=text],.dv-field input[type=password],.dv-field input[type=number],.dv-field input[type=time],.dv-field select{
+  display:block;width:100%;height:40px;padding:0 12px;font:inherit;font-size:15px;line-height:1.2;color:inherit;background:transparent;border:1px solid var(--dv-line);border-radius:10px;box-shadow:none}
+.dv-field select option{color:#222;background:#fff}
+.dv-field input:focus,.dv-field select:focus{border-color:var(--dv-brass)}
+.dv-pair{display:flex;align-items:center;gap:8px}
+.dv-pair span{flex:none;opacity:.7;font-size:14px}
+.dv-pair input{flex:1 1 0;min-width:0}
+.dv-err{font-size:13px;line-height:1.45;color:var(--dv-bad);margin-top:6px}
+.dv-err:empty{display:none}
+.dv-field.has-err input,.dv-field.has-err select{border-color:var(--dv-bad)}
+.dv-check{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;font-weight:400;cursor:pointer;max-width:640px}
+.dv-check input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;flex:none}
+.dv-check b{display:block;font-weight:600;line-height:1.45}
+.dv-check small{display:block;font-size:13px;line-height:1.45;opacity:.7}
+.dv-row{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.dv-row .dv-msg{margin:0}
+.dv-steps{margin:16px 0 0;padding-left:20px;font-size:14px;line-height:1.5;opacity:.85;max-width:760px}
+.dv-steps li{margin:4px 0}
+.dv-savebar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:18px 0 0;border-top:1px solid var(--dv-line)}
+.dv-savebar .dv-btn{min-width:220px}
+
+.dv-diag{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 32px;margin:0 0 24px}
+.dv-diag div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-top:1px solid var(--dv-line)}
+.dv-diag span:first-child{opacity:.7}
+.dv-diag span:last-child{font-weight:600;text-align:right;white-space:nowrap}
+.dv-raw{list-style:none;margin:0;padding:0;font-size:14px}
+.dv-raw li{display:flex;gap:14px;padding:7px 0;border-top:1px solid var(--dv-line)}
+.dv-raw time{opacity:.65;flex:none;width:5.2em}
+
+.dv-box{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px}
+.dv-box img{max-width:100%;max-height:100%;border-radius:8px}
+.dv-box-cap{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;font-size:14px;padding:0 70px}
+.dv-box button{position:absolute;appearance:none;border:0;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:24px;line-height:1;width:48px;height:48px;border-radius:50%;cursor:pointer;padding:0}
+.dv-box .x{top:14px;right:14px}
+.dv-box .p{left:14px;top:50%;margin-top:-24px}
+.dv-box .n{right:14px;top:50%;margin-top:-24px}
+
+@container (max-width:760px){
+  .dv-top{grid-template-columns:minmax(0,1fr);gap:16px}
+  .dv-status{font-size:26px}
+  .dv-btn{height:46px}
+  .dv-btn.primary{height:48px}
+  .dv-events li{grid-template-columns:1.6em minmax(0,1fr) 64px;row-gap:0}
+  .dv-events time{grid-column:2;grid-row:2;font-size:13px}
+  .dv-events .dv-ico{grid-row:1/span 2}
+  .dv-events .dv-thumb{grid-row:1/span 2;grid-column:3}
+  .dv-field input[type=text],.dv-field input[type=password],.dv-field input[type=number],.dv-field input[type=time],.dv-field select{height:46px;font-size:16px}
+}
+@container (max-width:520px){
+  .dv-field.wide{grid-column:auto}
+  .dv-savebar .dv-btn{width:100%}
+  .dv-row .dv-btn{width:100%}
+}
+@supports not (container-type:inline-size){
+  @media (max-width:760px){
+    .dv-top{grid-template-columns:minmax(0,1fr);gap:16px}
+    .dv-status{font-size:26px}
+    .dv-btn{height:46px}
+    .dv-btn.primary{height:48px}
+    .dv-events li{grid-template-columns:1.6em minmax(0,1fr) 64px;row-gap:0}
+    .dv-events time{grid-column:2;grid-row:2;font-size:13px}
+    .dv-events .dv-ico{grid-row:1/span 2}
+    .dv-events .dv-thumb{grid-row:1/span 2;grid-column:3}
+  }
+  @media (max-width:520px){
+    .dv-field.wide{grid-column:auto}
+    .dv-savebar .dv-btn{width:100%}
+    .dv-row .dv-btn{width:100%}
+  }
+}
+</style>
+
+<div class="dv-head">
+  <span class="dv-name">Домофон</span>
+  <span class="dv-meta" id="dvHost"></span>
+  <span class="dv-meta">версия [#VERSION#]</span>
+  <span class="dv-badge" id="dvBadge">Загрузка</span>
+</div>
+<div class="dv-note bad" id="dvProblem"></div>
+
+<div class="dv-tabs" role="tablist">
+  <button type="button" role="tab" data-tab="overview" aria-selected="true">Обзор</button>
+  <button type="button" role="tab" data-tab="journal" aria-selected="false">Журнал</button>
+  <button type="button" role="tab" data-tab="settings" aria-selected="false">Настройки</button>
+  <button type="button" role="tab" data-tab="diag" aria-selected="false">Диагностика</button>
+</div>
+
+<div id="dvOverview" role="tabpanel">
+  <div class="dv-top">
+    <div class="dv-visitor">
+      <img id="dvPhoto" alt="Снимок посетителя" hidden>
+      <div class="dv-visitor-empty" id="dvPhotoEmpty">Снимка пока нет. Он появится при первом звонке.</div>
+      <div class="dv-caption" id="dvCaption"></div>
+    </div>
+    <div>
+      <div class="dv-status"><span class="dv-dot" aria-hidden="true"></span><span id="dvStatus">Ожидание</span></div>
+      <ul class="dv-facts">
+        <li id="dvFactCall">Звонков ещё не было.</li>
+        <li id="dvFactDoor">Дверь при работе модуля ещё не открывали.</li>
+      </ul>
+      <div class="dv-actions" id="dvLocks"></div>
+      <div class="dv-actions">
+        <button type="button" class="dv-btn" id="dvSnapBtn">Сделать снимок</button>
+        <button type="button" class="dv-btn" id="dvSayBtn">Проверить озвучку</button>
+      </div>
+      <div class="dv-msg" id="dvActionMsg" aria-live="polite"></div>
+      <div class="dv-hint" id="dvWarn"></div>
+    </div>
+  </div>
+
+  <div class="dv-h">Последние события</div>
+  <ul class="dv-events" id="dvEvents"></ul>
+  <div class="dv-empty" id="dvEventsEmpty">Событий пока нет. Нажмите кнопку на вызывной панели, чтобы проверить работу.</div>
+  <div class="dv-foot">Здесь 12 последних событий. Все записи находятся на вкладке «Журнал».</div>
+</div>
+
+<div id="dvJournal" role="tabpanel" hidden>
+  <div class="dv-chips" id="dvChips">
+    <button type="button" class="dv-chip" data-f="all" aria-pressed="true">Все</button>
+    <button type="button" class="dv-chip" data-f="calls" aria-pressed="false">Звонки</button>
+    <button type="button" class="dv-chip" data-f="missed" aria-pressed="false">Пропущенные</button>
+    <button type="button" class="dv-chip" data-f="doors" aria-pressed="false">Двери и команды</button>
+    <button type="button" class="dv-chip" data-f="link" aria-pressed="false">Связь</button>
+  </div>
+  <ul class="dv-events" id="dvJournalList"></ul>
+  <div class="dv-empty" id="dvJournalEmpty">Записей такого типа пока нет.</div>
+  <div class="dv-foot">Хранятся последние 100 событий, старые удаляются сами.</div>
+</div>
+
+<div id="dvDiag" role="tabpanel" hidden>
+  <div class="dv-diag" id="dvDiagGrid"></div>
+  <div class="dv-h">Последние сигналы панели</div>
+  <ul class="dv-raw" id="dvDiagRaw"></ul>
+  <div class="dv-empty" id="dvDiagRawEmpty">Сигналов пока нет. Список хранится в памяти сервиса и очищается при его перезапуске.</div>
+</div>
+
+<div id="dvSettings" role="tabpanel" hidden>
+  <div class="dv-note ok">[#SAVED#]</div>
+  <div class="dv-note bad">[#FORM_ERROR#]</div>
+  <form action="?" method="post" id="dvForm" autocomplete="off">
+    <input type="hidden" name="dv_save" value="1">
+    <input type="hidden" name="dv_tab" value="settings">
+
+    <fieldset class="dv-set">
+      <legend>Подключение к панели</legend>
+      <label class="dv-check"><input type="checkbox" name="enabled" value="1"[#F_ENABLED#]>
+        <span><b>Модуль включён</b><small>Если выключить, сервис отключится от панели.</small></span></label>
+      <div class="dv-grid">
+        <div class="dv-field" data-err="[#E_HOST#]">
+          <label for="dvHostInput">IP-адрес панели</label>
+          <input type="text" id="dvHostInput" name="host" value="[#F_HOST#]" placeholder="192.168.0.200" inputmode="url" autocapitalize="off" spellcheck="false">
+          <div class="dv-err">[#E_HOST#]</div>
+        </div>
+        <div class="dv-field" data-err="[#E_USER#]">
+          <label for="dvUserInput">Логин</label>
+          <input type="text" id="dvUserInput" name="user" value="[#F_USER#]" autocapitalize="off" spellcheck="false">
+          <div class="dv-err">[#E_USER#]</div>
+        </div>
+        <div class="dv-field" data-err="[#E_PASS#]">
+          <label for="dvPassInput">Пароль</label>
+          <input type="password" id="dvPassInput" name="pass" value="" autocomplete="new-password">
+          <div class="dv-err">[#E_PASS#]</div>
+          <div class="dv-hint">[#F_PASS_HINT#]</div>
+        </div>
+      </div>
+      <div class="dv-row">
+        <button type="button" class="dv-btn" id="dvTestBtn">Проверить связь</button>
+        <span class="dv-msg" id="dvTestMsg" aria-live="polite"></span>
+      </div>
+    </fieldset>
+
+    <fieldset class="dv-set">
+      <legend>Замки</legend>
+      <div class="dv-grid">
+        <div class="dv-field" data-err="[#E_LOCK#]">
+          <label for="dvLock1">Первый замок</label>
+          <input type="text" id="dvLock1" name="lock1_name" value="[#F_LOCK1_NAME#]" maxlength="40">
+          <div class="dv-err">[#E_LOCK#]</div>
+          <div class="dv-hint">Название для кнопки на вкладке «Обзор».</div>
+        </div>
+        <div class="dv-field">
+          <label for="dvLock2">Второй замок</label>
+          <input type="text" id="dvLock2" name="lock2_name" value="[#F_LOCK2_NAME#]" maxlength="40" placeholder="Ворота">
+          <div class="dv-hint">Оставьте пустым, если второй выход панели свободен.</div>
+        </div>
+      </div>
+      <label class="dv-check" style="margin:16px 0 0"><input type="checkbox" name="hangup_on_open" value="1"[#F_HANGUP_ON_OPEN#]>
+        <span><b>Завершать вызов после открытия двери</b><small>Если дверь открыли, пока панель звонит, модуль сбрасывает вызов, и монитор замолкает. Во время разговора вызов остаётся.</small></span></label>
+    </fieldset>
+
+    <fieldset class="dv-set">
+      <legend>Открытие по команде</legend>
+      <div class="dv-note bad">[#VOICE_NOTE#]</div>
+      <div class="dv-grid">
+        <div class="dv-field" data-err="[#E_VOICE_DEVICE#]">
+          <label for="dvVoiceDevice">Устройство-флажок</label>
+          <select id="dvVoiceDevice" name="voice_device">[#VOICE_OPTIONS#]</select>
+          <div class="dv-err">[#E_VOICE_DEVICE#]</div>
+          <div class="dv-hint" id="dvVoiceState">В списке простые устройства MajorDoMo типа «Реле».</div>
+        </div>
+        <div class="dv-field" data-err="[#E_VOICE_LOCK#]">
+          <label for="dvVoiceLock">Какой замок открывать</label>
+          <select id="dvVoiceLock" name="voice_lock">
+            <option value="1"[#F_VOICE_LOCK1#]>Первый</option>
+            <option value="2"[#F_VOICE_LOCK2#]>Второй</option>
+          </select>
+          <div class="dv-err">[#E_VOICE_LOCK#]</div>
+        </div>
+        <div class="dv-field" data-err="[#E_VOICE_WINDOW#]">
+          <label for="dvVoiceWindow">Окно команды, секунд</label>
+          <input type="number" id="dvVoiceWindow" name="voice_window" value="[#F_VOICE_WINDOW#]" min="10" max="300" step="1" inputmode="numeric">
+          <div class="dv-err">[#E_VOICE_WINDOW#]</div>
+          <div class="dv-hint">Сколько секунд после начала звонка команда ещё действует. Во время вызова и разговора она действует всегда.</div>
+        </div>
+        <div class="dv-field">
+          <label for="dvSayDeny">Фраза отказа</label>
+          <input type="text" id="dvSayDeny" name="say_deny" value="[#F_SAY_DENY#]" maxlength="200">
+          <div class="dv-hint">Звучит, если команду дали без звонка.</div>
+        </div>
+      </div>
+      <ol class="dv-steps">
+        <li>В «Простых устройствах» создайте реле без привязки к железу, например «Флаг калитки», и выберите его здесь.</li>
+        <li>Включение этого реле и есть команда. Модуль проверяет звонок, открывает замок и сам выключает реле.</li>
+        <li>Для Алисы привяжите в yadevices устройство Яндекса к этому реле и создайте сценарий, который его включает.</li>
+        <li>Включать реле может и другой источник: кнопка, сценарий MajorDoMo, Telegram.</li>
+      </ol>
+    </fieldset>
+
+    <fieldset class="dv-set">
+      <legend>Озвучка</legend>
+      <div class="dv-grid">
+        <div class="dv-field" data-err="[#E_SAY#]">
+          <label for="dvSayRing">Фраза при звонке</label>
+          <input type="text" id="dvSayRing" name="say_ring" value="[#F_SAY_RING#]" maxlength="200">
+          <div class="dv-err">[#E_SAY#]</div>
+          <div class="dv-hint">Пустое поле выключает озвучку звонка.</div>
+        </div>
+        <div class="dv-field" data-err="[#E_SAY_REPEAT#]">
+          <label for="dvSayRepeat">Повтор фразы, секунд</label>
+          <input type="number" id="dvSayRepeat" name="say_repeat" value="[#F_SAY_REPEAT#]" min="0" max="60" step="1" inputmode="numeric">
+          <div class="dv-err">[#E_SAY_REPEAT#]</div>
+          <div class="dv-hint">Интервал повтора, пока идёт вызов. 0: произнести один раз.</div>
+        </div>
+        <div class="dv-field">
+          <label for="dvSayDoor">Фраза при открытии двери</label>
+          <input type="text" id="dvSayDoor" name="say_door" value="[#F_SAY_DOOR#]" maxlength="200" placeholder="Дверь открыта">
+          <div class="dv-hint">Пустое поле: без озвучки.</div>
+        </div>
+        <div class="dv-field">
+          <label for="dvSayMissed">Фраза при пропущенном звонке</label>
+          <input type="text" id="dvSayMissed" name="say_missed" value="[#F_SAY_MISSED#]" maxlength="200">
+          <div class="dv-hint">Пустое поле: без озвучки.</div>
+        </div>
+        <div class="dv-field" data-err="[#E_SAY_LEVEL#]">
+          <label for="dvSayLevel">Уровень важности</label>
+          <input type="number" id="dvSayLevel" name="say_level" value="[#F_SAY_LEVEL#]" min="0" max="9" step="1" inputmode="numeric">
+          <div class="dv-err">[#E_SAY_LEVEL#]</div>
+          <div class="dv-hint">Фраза звучит, если уровень не ниже минимального в настройках MajorDoMo.</div>
+        </div>
+        <div class="dv-field wide" data-err="[#E_QUIET#]">
+          <label for="dvQuietFrom">Тихие часы</label>
+          <div class="dv-pair">
+            <input type="time" id="dvQuietFrom" name="quiet_from" value="[#F_QUIET_FROM#]" aria-label="Начало тихих часов">
+            <span>до</span>
+            <input type="time" name="quiet_to" value="[#F_QUIET_TO#]" aria-label="Конец тихих часов">
+          </div>
+          <div class="dv-err">[#E_QUIET#]</div>
+          <div class="dv-hint">В это время модуль молчит. Журнал и снимки ведутся как обычно.</div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="dv-set">
+      <legend>Уведомления в Telegram</legend>
+      <div class="dv-note bad">[#TG_NOTE#]</div>
+      <label class="dv-check"><input type="checkbox" name="tg_ring" value="1"[#F_TG_RING#]>
+        <span><b>Звонок в дверь</b><small>Снимок посетителя сразу при звонке.</small></span></label>
+      <label class="dv-check"><input type="checkbox" name="tg_missed" value="1"[#F_TG_MISSED#]>
+        <span><b>Пропущенный звонок</b><small>Снимок, если на звонок никто не ответил.</small></span></label>
+      <label class="dv-check"><input type="checkbox" name="tg_door" value="1"[#F_TG_DOOR#]>
+        <span><b>Открытие двери</b><small>Снимок и способ открытия.</small></span></label>
+      <div class="dv-err">[#E_TG#]</div>
+      <div class="dv-grid">
+        <div class="dv-field">
+          <label for="dvTgTo">Кому отправлять</label>
+          <select id="dvTgTo" name="tg_to">[#TG_OPTIONS#]</select>
+          <div class="dv-hint">Получатели берутся из модуля telegram.</div>
+        </div>
+      </div>
+      <div class="dv-row">
+        <button type="button" class="dv-btn" id="dvTgBtn">Отправить пробное сообщение</button>
+        <span class="dv-msg" id="dvTgMsg" aria-live="polite"></span>
+      </div>
+      <div class="dv-hint">Проба использует сохранённые настройки. Сначала сохраните изменения.</div>
+    </fieldset>
+
+    <fieldset class="dv-set">
+      <legend>Снимки и отладка</legend>
+      <div class="dv-grid">
+        <div class="dv-field" data-err="[#E_SNAP_KEEP#]">
+          <label for="dvSnapKeep">Сколько снимков хранить</label>
+          <input type="number" id="dvSnapKeep" name="snap_keep" value="[#F_SNAP_KEEP#]" min="5" max="500" step="1" inputmode="numeric">
+          <div class="dv-err">[#E_SNAP_KEEP#]</div>
+          <div class="dv-hint">Старые снимки удаляются сами.</div>
+        </div>
+      </div>
+      <label class="dv-check" style="margin:16px 0 0"><input type="checkbox" name="debug" value="1"[#F_DEBUG#]>
+        <span><b>Отладочный журнал</b><small>Записывает события панели в журнал MajorDoMo (dahuavto). Включайте только на время проверки: журнал пишется на накопитель.</small></span></label>
+    </fieldset>
+
+    <div class="dv-savebar">
+      <button type="submit" class="dv-btn primary">Сохранить настройки</button>
+    </div>
+    <div class="dv-foot">Свой код добавляется в методы объекта [#OBJECT_NAME#]: onRing, onAnswer, onHangup, onMissed, onDoorOpen. Состояние доступно в свойствах status, online, lastCall, lastAnswered, lastSnapshot, lastDoorOpen.</div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById('dvApp');
+  if (!root) return;
+  var token = (window.__dvToken || 0) + 1;
+  window.__dvToken = token;
+
+  var base = root.getAttribute('data-url') || '';
+  if (base.charAt(0) === '?') base = location.pathname + base;
+
+  function q(id) { return document.getElementById(id); }
+  function api(op) { return base + '&dv_op=' + op + '&_=' + Date.now(); }
+  function alive() {
+    var ok = window.__dvToken === token && document.body.contains(root);
+    if (!ok) { var old = document.querySelector('.dv-box'); if (old) old.parentNode.removeChild(old); }
+    return ok;
+  }
+
+  function getJson(url, body) {
+    var opt = { credentials: 'same-origin' };
+    if (body) {
+      opt.method = 'POST';
+      opt.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      opt.body = body;
+    }
+    return fetch(url, opt).then(function (r) { return r.json(); });
+  }
+
+  function when(dt, today) {
+    if (!dt || dt.length < 16) return '';
+    var d = dt.substr(0, 10), t = dt.substr(11, 5);
+    if (d === today) return 'сегодня в ' + t;
+    return d.substr(8, 2) + '.' + d.substr(5, 2) + ' в ' + t;
+  }
+
+  function setMsg(el, ok, text) {
+    el.className = 'dv-msg ' + (ok ? 'ok' : 'bad');
+    el.textContent = text;
+  }
+
+  /* tabs */
+  var tabs = root.querySelectorAll('.dv-tabs button');
+  var tab = 'overview';
+  function setTab(name) {
+    tab = name;
+    q('dvOverview').hidden = (name !== 'overview');
+    q('dvSettings').hidden = (name !== 'settings');
+    q('dvJournal').hidden = (name !== 'journal');
+    q('dvDiag').hidden = (name !== 'diag');
+    if (name === 'journal') loadJournal();
+    if (name === 'diag') loadDiag();
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].setAttribute('aria-selected', tabs[i].getAttribute('data-tab') === name ? 'true' : 'false');
+    }
+  }
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () { setTab(this.getAttribute('data-tab')); });
+  }
+  setTab(root.getAttribute('data-tab') === 'settings' ? 'settings' : 'overview');
+
+  /* field errors from the server */
+  var fields = root.querySelectorAll('.dv-field[data-err]');
+  for (var f = 0; f < fields.length; f++) {
+    if (fields[f].getAttribute('data-err')) fields[f].classList.add('has-err');
+  }
+
+  /* visitor picture */
+  var photo = q('dvPhoto'), shown = '', liveBusy = false, manualOver = '';
+  function showPhoto(url, key) {
+    if (key === shown || (shown === 'manual' && key === manualOver)) return;
+    manualOver = key;
+    var img = new Image();
+    img.onload = function () {
+      if (!alive()) return;
+      shown = key;
+      photo.src = url;
+      photo.hidden = false;
+      q('dvPhotoEmpty').hidden = true;
+    };
+    img.src = url;
+  }
+  var liveAt = 0;
+  function liveFrame() {
+    if (liveBusy || Date.now() - liveAt < 3000) return;
+    liveAt = Date.now();
+    liveBusy = true;
+    var url = api('live');
+    var img = new Image();
+    img.onload = function () {
+      liveBusy = false;
+      if (!alive()) return;
+      shown = 'live';
+      photo.src = url;
+      photo.hidden = false;
+      q('dvPhotoEmpty').hidden = true;
+    };
+    img.onerror = function () { liveBusy = false; };
+    img.src = url;
+  }
+
+  var icons = { ring: 'glyphicon-bell', answer: 'glyphicon-earphone', missed: 'glyphicon-remove-circle', door: 'glyphicon-log-in', link: 'glyphicon-transfer', voice: 'glyphicon-volume-up' };
+  var statusNames = { idle: 'Ожидание', ring: 'Звонок в дверь', talk: 'Разговор' };
+  var eventsKey = '';
+
+  function buildRow(e, today, gallery) {
+    var li = document.createElement('li');
+    li.className = 't-' + e.TYPE;
+    var tm = document.createElement('time');
+    tm.textContent = when(e.ADDED, today);
+    var ico = document.createElement('span');
+    ico.className = 'dv-ico glyphicon ' + (icons[e.TYPE] || 'glyphicon-record');
+    ico.setAttribute('aria-hidden', 'true');
+    var tx = document.createElement('span');
+    tx.textContent = e.TITLE;
+    li.appendChild(tm); li.appendChild(ico); li.appendChild(tx);
+    if (e.SNAPSHOT) {
+      var a = document.createElement('a');
+      a.className = 'dv-thumb'; a.href = e.SNAPSHOT;
+      a.setAttribute('aria-label', 'Открыть снимок');
+      var im = document.createElement('img');
+      im.src = e.SNAPSHOT; im.alt = ''; im.loading = 'lazy';
+      a.appendChild(im);
+      a.addEventListener('click', function (ev) { ev.preventDefault(); openBox(gallery, e.ID, today); });
+      li.appendChild(a);
+    }
+    return li;
+  }
+
+  function renderEvents(list, today) {
+    var key = list.length ? list[0].ID + ':' + list.length : '';
+    if (key === eventsKey) return;
+    eventsKey = key;
+    var ul = q('dvEvents');
+    ul.textContent = '';
+    q('dvEventsEmpty').hidden = list.length > 0;
+    for (var i = 0; i < list.length; i++) ul.appendChild(buildRow(list[i], today, list));
+  }
+
+  /* snapshot viewer */
+  var box = null;
+  function closeBox() {
+    if (box) { box.parentNode.removeChild(box); box = null; document.removeEventListener('keydown', boxKey); }
+  }
+  function boxKey(ev) {
+    if (!box) return;
+    if (ev.key === 'Escape') closeBox();
+    if (ev.key === 'ArrowLeft') box.dvStep(1);
+    if (ev.key === 'ArrowRight') box.dvStep(-1);
+  }
+  function openBox(list, id, today) {
+    closeBox();
+    var shots = [], pos = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].SNAPSHOT) { if (list[i].ID === id) pos = shots.length; shots.push(list[i]); }
+    }
+    if (!shots.length) return;
+    box = document.createElement('div');
+    box.className = 'dv-box';
+    var img = document.createElement('img'), cap = document.createElement('div');
+    cap.className = 'dv-box-cap';
+    function show() { img.src = shots[pos].SNAPSHOT; img.alt = shots[pos].TITLE; var w = when(shots[pos].ADDED, today); cap.textContent = shots[pos].TITLE + (w ? ', ' + w : ''); }
+    box.dvStep = function (d) { pos = (pos + d + shots.length) % shots.length; show(); };
+    function btn(cls, label, text, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', label);
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); fn(); });
+      box.appendChild(b);
+    }
+    box.appendChild(img); box.appendChild(cap);
+    btn('x', 'Закрыть', '\u00d7', closeBox);
+    if (shots.length > 1) {
+      btn('p', 'Более ранний снимок', '\u2039', function () { box.dvStep(1); });
+      btn('n', 'Более поздний снимок', '\u203a', function () { box.dvStep(-1); });
+    }
+    box.addEventListener('click', closeBox);
+    img.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    document.addEventListener('keydown', boxKey);
+    document.body.appendChild(box);
+    show();
+  }
+
+  /* journal */
+  var journal = [], journalToday = '', filter = 'all', journalKey = '';
+  var groups = { calls: ['ring', 'answer', 'missed'], missed: ['missed'], doors: ['door', 'voice'], link: ['link'] };
+  function renderJournal() {
+    var ul = q('dvJournalList'), shown = [];
+    for (var i = 0; i < journal.length; i++) {
+      if (filter === 'all' || groups[filter].indexOf(journal[i].TYPE) >= 0) shown.push(journal[i]);
+    }
+    ul.textContent = '';
+    for (var j = 0; j < shown.length; j++) ul.appendChild(buildRow(shown[j], journalToday, shown));
+    q('dvJournalEmpty').hidden = shown.length > 0;
+  }
+  function loadJournal() {
+    getJson(api('events')).then(function (r) {
+      if (!alive() || !r || !r.ok) return;
+      var list = r.events || [], key = (list.length ? list[0].ID : 0) + ':' + list.length + ':' + r.today;
+      if (key === journalKey) return;
+      journalKey = key;
+      journal = list; journalToday = r.today;
+      renderJournal();
+    }, function () {});
+  }
+  var chips = root.querySelectorAll('.dv-chip');
+  for (var c = 0; c < chips.length; c++) {
+    chips[c].addEventListener('click', function () {
+      filter = this.getAttribute('data-f');
+      for (var k = 0; k < chips.length; k++) chips[k].setAttribute('aria-pressed', chips[k] === this ? 'true' : 'false');
+      renderJournal();
+    });
+  }
+
+  /* diagnostics */
+  function ago(ts, now) {
+    if (!ts) return 'нет данных';
+    var d = Math.max(0, now - ts);
+    if (d < 60) return d + ' с назад';
+    if (d < 3600) return Math.floor(d / 60) + ' мин назад';
+    if (d < 86400) return Math.floor(d / 3600) + ' ч ' + Math.floor(d % 3600 / 60) + ' мин назад';
+    return Math.floor(d / 86400) + ' дн назад';
+  }
+  function clock(ts) {
+    var d = new Date(ts * 1000);
+    function z(n) { return (n < 10 ? '0' : '') + n; }
+    return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
+  }
+  function loadDiag() {
+    getJson(api('diag')).then(function (r) {
+      if (!alive() || !r || !r.ok) return;
+      var g = r.diag || {}, fresh = g.saved && (r.now - g.saved) < 120;
+      var rows = [
+        ['Версия модуля', r.version],
+        ['Версия PHP', r.php],
+        ['Сервис cycle_dahuavto', (r.cycleRun && r.now - r.cycleRun < 60) ? 'работает' : 'остановлен'],
+        ['Сервис запущен', fresh ? ago(g.started, r.now) : 'нет данных'],
+        ['Связь с панелью', r.online ? 'есть' : 'нет'],
+        ['Соединение держится', (fresh && g.streamSince) ? ago(g.streamSince, r.now).replace(' назад', '') : 'нет данных'],
+        ['Переподключений', fresh ? String(Math.max(0, (g.connects || 0) - 1)) : 'нет данных'],
+        ['Последний сигнал панели', fresh ? ago(g.lastData, r.now) : 'нет данных'],
+        ['Снимков на диске', r.snapshots + ' (' + r.snapshotsKb + ' КБ)'],
+        ['Записей в журнале', String(r.events)],
+        ['Флажок команды', r.voice && r.voice.enabled ? (r.voice.found ? r.voice.title + ': ' + (r.voice.value ? 'включён' : 'выключен') : 'устройство не найдено') : 'не выбран'],
+        ['Модуль telegram', r.telegram ? 'установлен' : 'не найден'],
+        ['Отладочный журнал', r.debug ? 'включён' : 'выключен']
+      ];
+      if (r.linkError) rows.splice(5, 0, ['Причина', r.linkError]);
+      var grid = q('dvDiagGrid');
+      grid.textContent = '';
+      for (var i = 0; i < rows.length; i++) {
+        var d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
+        a.textContent = rows[i][0]; b.textContent = rows[i][1];
+        d.appendChild(a); d.appendChild(b); grid.appendChild(d);
+      }
+      var raw = q('dvDiagRaw'), list = (fresh && g.recent) ? g.recent.slice().reverse() : [];
+      raw.textContent = '';
+      q('dvDiagRawEmpty').hidden = list.length > 0;
+      for (var j = 0; j < list.length; j++) {
+        var li = document.createElement('li'), tm = document.createElement('time'), tx = document.createElement('span');
+        tm.textContent = clock(list[j].t);
+        tx.textContent = list[j].code + ' (' + list[j].action + ')';
+        li.appendChild(tm); li.appendChild(tx); raw.appendChild(li);
+      }
+    }, function () {});
+  }
+
+  var locksKey = '';
+  function renderLocks(list) {
+    var key = JSON.stringify(list);
+    if (key === locksKey) return;
+    locksKey = key;
+    var box = q('dvLocks');
+    box.textContent = '';
+    for (var i = 0; i < list.length; i++) {
+      (function (lock) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dv-btn primary';
+        b.textContent = 'Открыть: ' + lock.name;
+        b.addEventListener('click', function () {
+          if (!window.confirm('Открыть замок «' + lock.name + '»?')) return;
+          var msg = q('dvActionMsg');
+          b.disabled = true;
+          msg.className = 'dv-msg';
+          msg.textContent = 'Выполняется';
+          getJson(api('open'), 'channel=' + lock.ch).then(function (r) {
+            setMsg(msg, r && r.ok, (r && r.msg) || 'Нет ответа.');
+          }, function () {
+            setMsg(msg, false, 'Панель управления MajorDoMo не ответила.');
+          }).then(function () { setTimeout(function () { b.disabled = false; }, 3000); });
+        });
+        box.appendChild(b);
+      })(list[i]);
+    }
+  }
+
+  var state = null;
+  function render(s) {
+    state = s;
+    var badge = q('dvBadge'), cls = '', txt = '', prob = '';
+    if (!s.enabled) { txt = 'Выключен'; prob = 'Модуль выключен. Включите его на вкладке «Настройки».'; }
+    else if (!s.configured) { txt = 'Не настроен'; prob = 'Укажите адрес, логин и пароль панели на вкладке «Настройки».'; }
+    else if (!s.cycle) { cls = 'bad'; txt = 'Сервис остановлен'; prob = 'Фоновый сервис cycle_dahuavto не работает. Перезапустите MajorDoMo. Если модуль только что установлен, сервис стартует в течение минуты.'; }
+    else if (s.online) { cls = 'ok'; txt = 'На связи'; }
+    else if (!s.linkError) { txt = 'Подключение'; }
+    else { cls = 'bad'; txt = 'Нет связи'; prob = s.linkError; }
+    badge.className = 'dv-badge ' + cls;
+    badge.textContent = txt;
+    q('dvProblem').textContent = prob;
+    q('dvHost').textContent = s.host || '';
+
+    var st = (s.status === 'ring' || s.status === 'talk') ? s.status : 'idle';
+    root.classList.toggle('is-ring', st === 'ring');
+    root.classList.toggle('is-talk', st === 'talk');
+    q('dvStatus').textContent = statusNames[st];
+
+    var callWhen = when(s.lastCall, s.today), cap = '';
+    if (callWhen) {
+      var res = st === 'ring' ? 'ждёт ответа' : (st === 'talk' ? 'идёт разговор' : (s.lastAnswered ? 'принят' : 'пропущен'));
+      q('dvFactCall').textContent = 'Последний звонок: ' + callWhen + ', ' + res + '.';
+      cap = callWhen.charAt(0).toUpperCase() + callWhen.substr(1);
+    }
+    if (st !== 'idle' && shown === 'live') cap = 'Прямой эфир';
+    q('dvCaption').textContent = cap;
+    var doorWhen = when(s.lastDoorOpen, s.today);
+    if (doorWhen) q('dvFactDoor').textContent = 'Дверь открыта: ' + doorWhen + (s.lastDoorMethod ? ', ' + s.lastDoorMethod : '') + '.';
+
+    renderLocks(s.locks || []);
+    var v = s.voice || {}, vs = 'В списке простые устройства MajorDoMo типа «Реле».';
+    if (v.enabled && !v.found) vs = 'Выбранное устройство не найдено. Выберите другое.';
+    else if (v.enabled) vs = 'Сейчас: ' + (v.value ? 'включено, модуль выключит его сам' : 'выключено, ждёт команду') + (when(v.updated, s.today) ? '. Изменено ' + when(v.updated, s.today) : '') + '.';
+    q('dvVoiceState').textContent = vs;
+
+    var warn = [];
+    if (v.enabled && v.found) warn.push('Открытие по команде включено: ' + v.title + '.');
+    if (!s.ringText) warn.push('Фраза при звонке пуста, озвучка выключена.');
+    if (s.debug) warn.push('Включён отладочный журнал.');
+    q('dvWarn').textContent = warn.join(' ');
+
+    if (st !== 'idle' && s.online) {
+      if (shown === '' && s.lastSnapshot) showPhoto(s.lastSnapshot, s.lastSnapshot);
+      if (tab === 'overview') liveFrame();
+    } else if (s.lastSnapshot) {
+      showPhoto(s.lastSnapshot, s.lastSnapshot);
+    } else if (shown !== 'manual') {
+      // no picture for the last call: do not leave an older one under a new caption
+      shown = '';
+      photo.hidden = true;
+      q('dvPhotoEmpty').hidden = false;
+      q('dvPhotoEmpty').textContent = callWhen ? 'Панель не отдала снимок для этого звонка.' : 'Снимка пока нет. Он появится при первом звонке.';
+    }
+
+    renderEvents(s.events || [], s.today);
+  }
+
+  function loop() {
+    if (!alive()) return;
+    if (document.hidden) { setTimeout(loop, 3000); return; }
+    getJson(api('state')).then(function (s) {
+      if (alive() && s && s.ok) render(s);
+    }, function () {
+      if (!alive()) return;
+      q('dvBadge').className = 'dv-badge bad';
+      q('dvBadge').textContent = 'Нет ответа';
+      q('dvProblem').textContent = 'Панель управления MajorDoMo не ответила. Обновите страницу.';
+    }).then(function () {
+      if (tab === 'journal') loadJournal();
+      if (tab === 'diag') loadDiag();
+      var fast = state && (state.status === 'ring' || state.status === 'talk');
+      setTimeout(loop, fast ? 1500 : 3000);
+    });
+  }
+  loop();
+
+  /* actions */
+  function action(btn, op, msgEl, body, done) {
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      msgEl.className = 'dv-msg';
+      msgEl.textContent = 'Выполняется';
+      getJson(api(op), typeof body === 'function' ? body() : null).then(function (r) {
+        setMsg(msgEl, r && r.ok, (r && r.msg) || 'Нет ответа.');
+        if (r && r.ok && done) done(r);
+      }, function () {
+        setMsg(msgEl, false, 'Панель управления MajorDoMo не ответила.');
+      }).then(function () { btn.disabled = false; });
+    });
+  }
+  action(q('dvSnapBtn'), 'snapshot', q('dvActionMsg'), null, function (r) {
+    var img = new Image();
+    img.onload = function () {
+      shown = 'manual';
+      photo.src = r.url; photo.hidden = false;
+      q('dvPhotoEmpty').hidden = true;
+      q('dvCaption').textContent = 'Снимок по запросу';
+    };
+    img.src = r.url;
+  });
+  photo.addEventListener('click', function () {
+    if (!photo.hidden && photo.src) openBox([{ ID: 0, SNAPSHOT: photo.src, TITLE: q('dvCaption').textContent || 'Снимок', ADDED: '' }], 0, '');
+  });
+  action(q('dvSayBtn'), 'saytest', q('dvActionMsg'), null, null);
+  action(q('dvTgBtn'), 'tgtest', q('dvTgMsg'), null, null);
+  action(q('dvTestBtn'), 'test', q('dvTestMsg'), function () {
+    return 'host=' + encodeURIComponent(q('dvHostInput').value) +
+      '&user=' + encodeURIComponent(q('dvUserInput').value) +
+      '&pass=' + encodeURIComponent(q('dvPassInput').value);
+  }, null);
+})();
+</script>
+</div>
