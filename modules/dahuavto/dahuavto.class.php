@@ -5,11 +5,11 @@
  * Stage 1: event stream listener, call state, TTS, visitor snapshot.
  *
  * @package MajorDoMo
- * @version 0.3.3
+ * @version 0.4.0
  */
 class dahuavto extends module
 {
-    const VERSION = '0.3.3';
+    const VERSION = '0.4.0';
     const CLASS_NAME = 'DahuaIntercom';
     const OBJECT_NAME = 'DahuaVTO';
     const CYCLE_VAR = 'cycle_dahuavtoRun';
@@ -40,6 +40,10 @@ class dahuavto extends module
     public $cycleStarted = 0;
     public $connects = 0;
     public $lastData = 0;
+    public $lastParsed = 0;
+    public $boundary = '--myboundary';
+    public $photoJobs = array();
+    public $callEvent = 0;
     public $lastDiag = 0;
     public $recent = array();
     public $lastVoiceOpen = 0;
@@ -358,6 +362,15 @@ class dahuavto extends module
 
     function ajax($op)
     {
+        if ($op === 'photo') {
+            $file = $this->snapshotFile($this->photoUrl((string)gr('name')));
+            $this->cleanOutput();
+            header('Cache-Control: private, no-store');
+            if (!$file) { http_response_code(404); exit; }
+            header('Content-Type: image/jpeg');
+            readfile($file);
+            exit;
+        }
         if ($op == 'live') {
             $jpg = $this->isConfigured() ? $this->fetchSnapshot() : '';
             $this->cleanOutput();
@@ -406,7 +419,7 @@ class dahuavto extends module
             }
         } elseif ($op == 'open') {
             if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'POST') {
-                $res = $this->openDoor(gr('channel', 'int'));
+                $res = $this->openDoor(gr('channel'));
             } else {
                 $res = array('ok' => 0, 'msg' => 'Команда открытия принимается только из интерфейса модуля.');
             }
@@ -448,8 +461,9 @@ class dahuavto extends module
             'linkError' => (string)getGlobal($o . 'linkError'),
             'status' => (string)getGlobal($o . 'status'),
             'lastCall' => (string)getGlobal($o . 'lastCall'),
+            'lastOutcome' => (string)getGlobal($o . 'lastOutcome'),
             'lastAnswered' => (int)getGlobal($o . 'lastAnswered'),
-            'lastSnapshot' => $this->snapshotFile(getGlobal($o . 'lastSnapshot')) != '' ? (string)getGlobal($o . 'lastSnapshot') : '',
+            'lastSnapshot' => $this->snapshotFile(getGlobal($o . 'lastSnapshot')) != '' ? $this->photoUrl(basename($this->snapshotFile(getGlobal($o . 'lastSnapshot')))) : '',
             'lastDoorOpen' => (string)getGlobal($o . 'lastDoorOpen'),
             'lastDoorMethod' => (string)getGlobal($o . 'lastDoorMethod'),
             'ringText' => trim($this->config['SAY_RING']) != '' ? 1 : 0,
@@ -469,8 +483,9 @@ class dahuavto extends module
             return array();
         }
         foreach ($rows as $k => $r) {
-            if ($r['SNAPSHOT'] != '' && $this->snapshotFile($r['SNAPSHOT']) == '') {
-                $rows[$k]['SNAPSHOT'] = '';
+            if ($r['SNAPSHOT'] != '') {
+                $file = $this->snapshotFile($r['SNAPSHOT']);
+                $rows[$k]['SNAPSHOT'] = $file ? $this->photoUrl(basename($file)) : '';
             }
         }
         return $rows;
@@ -480,18 +495,29 @@ class dahuavto extends module
      * Maps a stored snapshot URL to a file inside the snapshot directory.
      * @return string full path or '' if the file is gone or the name is not ours
      */
+    function photoDir()
+    {
+        $base = defined('DAHUAVTO_PHOTO_DIR') ? DAHUAVTO_PHOTO_DIR :
+            dirname(rtrim($this->rootDir(), '/\\\\')) . '/dahuavto-private-' . substr(sha1($this->rootDir()), 0, 10);
+        return rtrim($base, '/\\\\') . '/';
+    }
+
+    function photoUrl($name)
+    {
+        return $this->webRoot() . 'admin.php?pd=dahuavto&dv_op=photo&name=' . rawurlencode($name);
+    }
+
     function snapshotFile($url)
     {
-        $url = preg_replace('/\?.*$/', '', (string)$url);
-        if (strpos($url, self::SNAP_DIR) === false) {
+        $query = array();
+        parse_str((string)parse_url((string)$url, PHP_URL_QUERY), $query);
+        $name = isset($query['name']) ? $query['name'] : basename((string)parse_url((string)$url, PHP_URL_PATH));
+        if (!is_string($name) || !preg_match('/^(?:[0-9]{8}_[0-9]{6}_[a-f0-9]+|manual|test)\\.jpg$/D', $name)) {
             return '';
         }
-        $name = basename($url);
-        if (!preg_match('/^[0-9a-z_]+\.jpg$/', $name)) {
-            return '';
-        }
-        $file = $this->rootDir() . self::SNAP_DIR . $name;
+        $file = $this->photoDir() . $name;
         return is_file($file) ? $file : '';
+
     }
 
     function testLink($cfg)
@@ -526,21 +552,24 @@ class dahuavto extends module
 
     function openDoor($channel)
     {
-        $channel = ((int)$channel == 2) ? 2 : 1;
+        if (!in_array($channel, array(1, '1', 2, '2'), true) ||
+            !in_array((int)$channel, array_column($this->lockList(), 'ch'), true)) {
+            return array('ok' => 0, 'msg' => 'Указан неизвестный или отключённый замок.');
+        }
         if (!$this->isConfigured()) {
             return array('ok' => 0, 'msg' => 'Сначала укажите адрес, логин и пароль панели.');
         }
         $r = $this->panelGet('/cgi-bin/accessControl.cgi?action=openDoor&channel=' . $channel . '&UserID=101&Type=Remote', 4);
-        if ($r['code'] == 200 && stripos($r['body'], 'OK') !== false) {
-            return array('ok' => 1, 'msg' => 'Команда открытия отправлена.');
+        if (!$r['errno'] && $r['code'] == 200 && trim($r['body']) === 'OK') {
+            return array('ok' => 1, 'msg' => 'Панель приняла команду открытия.');
         }
         if ($r['code'] == 401) {
             return array('ok' => 0, 'msg' => 'Панель отклонила логин или пароль.');
         }
         if ($r['code'] == 0) {
-            return array('ok' => 0, 'msg' => 'Панель не отвечает. Замок не открыт.');
+            return array('ok' => 0, 'msg' => 'Подтверждение от панели не получено.');
         }
-        return array('ok' => 0, 'msg' => 'Панель не приняла команду (HTTP ' . $r['code'] . '). Замок не открыт.');
+        return array('ok' => 0, 'msg' => 'Панель не приняла команду (HTTP ' . $r['code'] . '). Результат открытия неизвестен.');
     }
 
     // ---------------------------------------------------------------
@@ -627,10 +656,10 @@ class dahuavto extends module
         $this->lastVoiceOpen = $now;
         $r = $this->openDoor((int)$this->config['VOICE_LOCK']);
         if ($r['ok']) {
-            $this->addEvent('voice', 'Команда открытия: замок открыт');
+            $this->addEvent('voice', 'Панель приняла команду открытия');
         } else {
-            $this->addEvent('voice', 'Команда открытия: замок не открылся');
-            $this->speak('Не удалось открыть замок', 1);
+            $this->addEvent('voice', $r['msg']);
+            $this->speak($r['msg'], 1);
         }
     }
 
@@ -756,6 +785,7 @@ class dahuavto extends module
             'streamSince' => !empty($this->props['online']) ? $this->streamSince : 0,
             'connects' => $this->connects,
             'lastData' => $this->lastData,
+            'lastParsed' => $this->lastParsed,
             'status' => $this->call['status'],
             'recent' => $this->recent
         );
@@ -775,7 +805,7 @@ class dahuavto extends module
                 $diag = $tmp;
             }
         }
-        $files = glob($this->rootDir() . self::SNAP_DIR . '*.jpg');
+        $files = glob($this->photoDir() . '*.jpg');
         $size = 0;
         if (is_array($files)) {
             foreach ($files as $f) {
@@ -912,10 +942,14 @@ class dahuavto extends module
         if ($jpg === '') {
             return '';
         }
-        $dir = $this->rootDir() . self::SNAP_DIR;
+        return $this->storePhoto($jpg, $fixedName);
+    }
+
+    function storePhoto($jpg, $fixedName = '')
+    {
+        $dir = $this->photoDir();
         if (!is_dir($dir)) {
-            @mkdir($dir, 0777, true);
-            @chmod($dir, 0777);
+            @mkdir($dir, 0770, true);
         }
         if ($fixedName != '') {
             // manual and test pictures: one file, overwritten, not counted in the rotation
@@ -923,17 +957,30 @@ class dahuavto extends module
             if (@file_put_contents($dir . $name, $jpg) === false) {
                 return '';
             }
-            @chmod($dir . $name, 0666);
-            return $this->webRoot() . self::SNAP_DIR . $name . '?t=' . time();
+            @chmod($dir . $name, 0660);
+            return $this->photoUrl($name) . '&t=' . time();
         }
         // the directory is served without the panel login, so names must not be guessable
         $name = date('Ymd_His') . '_' . substr(md5(uniqid((string)mt_rand(), true)), 0, 8) . '.jpg';
         if (@file_put_contents($dir . $name, $jpg) === false) {
             return '';
         }
-        @chmod($dir . $name, 0666);
+        @chmod($dir . $name, 0660);
         $this->cleanSnapshots($dir);
-        return $this->webRoot() . self::SNAP_DIR . $name;
+        return $this->photoUrl($name);
+    }
+
+    function migratePhotos()
+    {
+        $legacy = $this->rootDir() . self::SNAP_DIR;
+        $dir = $this->photoDir();
+        if (!is_dir($legacy)) return;
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) return;
+        foreach ((array)glob($legacy . '*.jpg') as $old) {
+            if ($old && @rename($old, $dir . basename($old))) {
+                @chmod($dir . basename($old), 0660);
+            }
+        }
     }
 
     function cleanSnapshots($dir)
@@ -976,6 +1023,7 @@ class dahuavto extends module
         if ($id > self::EVENTS_LIMIT) {
             SQLExec("DELETE FROM dahuavto_events WHERE ID <= " . ($id - self::EVENTS_LIMIT));
         }
+        return $id;
     }
 
     function fire($method, $params = array())
@@ -1021,6 +1069,7 @@ class dahuavto extends module
     {
         $this->loadConfig();
         $this->cfgSig = $this->configSig();
+        $this->migratePhotos();
         $this->cycleStarted = time();
         $this->initState();
         $backoff = 5;
@@ -1043,6 +1092,12 @@ class dahuavto extends module
             }
 
             $reason = $this->listen();
+            $this->lastRingAt = 0;
+            if ($this->call['status'] != 'idle') {
+                $this->setProp('lastOutcome', 'interrupted');
+                $this->addEvent('link', 'Связь прервана во время звонка');
+                $this->resetCall();
+            }
             if ($reason == 'reboot') {
                 return;
             }
@@ -1074,8 +1129,11 @@ class dahuavto extends module
 
     function initState()
     {
-        foreach (array('status', 'online', 'linkError', 'lastCall', 'lastAnswered', 'lastSnapshot', 'lastDoorOpen', 'lastDoorMethod') as $p) {
+        foreach (array('status', 'online', 'linkError', 'lastCall', 'lastOutcome', 'lastAnswered', 'lastSnapshot', 'lastDoorOpen', 'lastDoorMethod') as $p) {
             $this->props[$p] = getGlobal(self::OBJECT_NAME . '.' . $p);
+        }
+        if (in_array($this->props['status'], array('ring', 'talk'), true)) {
+            $this->setProp('lastOutcome', 'interrupted');
         }
         // a call cannot survive a restart
         $this->resetCall();
@@ -1133,6 +1191,7 @@ class dahuavto extends module
     {
         for ($i = 0; $i < $seconds; $i++) {
             sleep(1);
+            $this->pumpPhotos();
             $sig = $this->tick();
             if ($sig != '') {
                 return $sig;
@@ -1163,6 +1222,7 @@ class dahuavto extends module
     function listen()
     {
         $this->buf = '';
+        $this->boundary = '--myboundary';
         $this->streamOk = 0;
         $this->streamCode = 0;
         $this->abortReason = '';
@@ -1177,10 +1237,24 @@ class dahuavto extends module
         // heartbeat comes every 5 s; 20 s of silence means a dead link
         curl_setopt($ch, CURLOPT_LOW_SPEED_LIMIT, 1);
         curl_setopt($ch, CURLOPT_LOW_SPEED_TIME, 20);
+        curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($handle, $line) {
+            if (stripos($line, 'Content-Type:') === 0 && preg_match('/boundary\s*=\s*(?:"([^"]+)"|([^;\s]+))/i', $line, $match)) {
+                $this->boundary = '--' . ($match[1] !== '' ? $match[1] : $match[2]);
+            }
+            return strlen($line);
+        });
         curl_setopt($ch, CURLOPT_WRITEFUNCTION, array($this, 'onStreamData'));
         curl_setopt($ch, CURLOPT_NOPROGRESS, false);
         curl_setopt($ch, CURLOPT_PROGRESSFUNCTION, array($this, 'onStreamTick'));
-        curl_exec($ch);
+        $stream = curl_multi_init();
+        curl_multi_add_handle($stream, $ch);
+        do {
+            $rc = curl_multi_exec($stream, $running);
+            $this->pumpPhotos();
+            if ($running && $rc === CURLM_OK && curl_multi_select($stream, 0.1) < 0) usleep(10000);
+        } while ($running && ($rc === CURLM_OK || $rc === CURLM_CALL_MULTI_PERFORM));
+        curl_multi_remove_handle($stream, $ch);
+        curl_multi_close($stream);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $this->closeCurl($ch);
 
@@ -1234,7 +1308,7 @@ class dahuavto extends module
     {
         $this->buf .= $chunk;
         while (1) {
-            $p = strpos($this->buf, '--myboundary');
+            $p = strpos($this->buf, $this->boundary);
             if ($p === false) {
                 if (strlen($this->buf) > 64) {
                     $this->buf = substr($this->buf, -64);
@@ -1248,8 +1322,12 @@ class dahuavto extends module
             $bodyStart = $headEnd + strlen($m[0][0]);
             $head = substr($this->buf, $p, $headEnd - $p);
             if (!preg_match('/Content-Length:\s*(\d+)/i', $head, $lm)) {
-                // malformed part: skip this boundary
-                $this->buf = substr($this->buf, $bodyStart);
+                $next = strpos($this->buf, "\n" . $this->boundary, $bodyStart);
+                if ($next === false) {
+                    break;
+                }
+                $this->handlePart(substr($this->buf, $bodyStart, $next - $bodyStart));
+                $this->buf = substr($this->buf, $next + 1);
                 continue;
             }
             $len = (int)$lm[1];
@@ -1268,7 +1346,11 @@ class dahuavto extends module
     function handlePart($body)
     {
         $body = trim($body);
-        if ($body == '' || $body == 'Heartbeat') {
+        if ($body === 'Heartbeat') {
+            $this->lastParsed = time();
+            return;
+        }
+        if ($body == '') {
             return;
         }
         if (!preg_match('/^Code=([^;]+);action=([^;]+);index=[^;]*(?:;data=(.*))?$/s', $body, $m)) {
@@ -1283,6 +1365,7 @@ class dahuavto extends module
                 $data = $tmp;
             }
         }
+        $this->lastParsed = time();
         $this->handleEvent($code, $action, $data);
     }
 
@@ -1377,6 +1460,7 @@ class dahuavto extends module
         $this->setProp('status', 'ring');
         $this->setProp('lastCall', date('Y-m-d H:i:s', $now));
         $this->setProp('lastAnswered', 0);
+        $this->setProp('lastOutcome', 'pending');
 
         // voice first: it is the main purpose of the module
         if (($now - $this->lastSay) >= self::SAY_GAP) {
@@ -1384,12 +1468,74 @@ class dahuavto extends module
             $this->speak($this->config['SAY_RING']);
         }
 
-        $snap = $this->saveSnapshot(1);
-        $this->call['snapshot'] = $snap;
-        $this->setProp('lastSnapshot', $snap);
-        $this->addEvent('ring', 'Звонок в дверь', $snap);
-        $this->notifyTelegram('ring', $snap);
-        $this->fire('onRing', array('snapshot' => $snap));
+        $this->setProp('lastSnapshot', '');
+        $this->callEvent = $this->addEvent('ring', 'Звонок в дверь');
+        $this->queuePhoto($this->callEvent, 'ring', 'onRing', array());
+    }
+
+    function queuePhoto($id, $type, $method, $params, $title = '')
+    {
+        $this->photoJobs[$id] = array('type' => $type, 'method' => $method, 'params' => $params,
+            'title' => $title, 'handle' => null, 'tries' => 0, 'after' => 0, 'cfg' => $this->config,
+            'callbacks' => array());
+    }
+
+    function pumpPhotos()
+    {
+        static $multi = null;
+        if (!$this->photoJobs) return;
+        if ($multi === null) $multi = curl_multi_init();
+        foreach ($this->photoJobs as $id => &$job) {
+            if ($job['handle'] || microtime(true) < $job['after']) continue;
+            $cfg = $job['cfg'];
+            $ch = curl_init('http://' . $cfg['HOST'] . '/cgi-bin/snapshot.cgi');
+            curl_setopt_array($ch, array(CURLOPT_HTTPAUTH => CURLAUTH_DIGEST,
+                CURLOPT_USERPWD => $cfg['USER'] . ':' . $cfg['PASS'], CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 3, CURLOPT_PRIVATE => (string)$id));
+            $job['handle'] = $ch;
+            $job['tries']++;
+            curl_multi_add_handle($multi, $ch);
+        }
+        unset($job);
+        do { $rc = curl_multi_exec($multi, $running); } while ($rc === CURLM_CALL_MULTI_PERFORM);
+        while ($info = curl_multi_info_read($multi)) {
+            $ch = $info['handle'];
+            $id = (int)curl_getinfo($ch, CURLINFO_PRIVATE);
+            $jpg = curl_multi_getcontent($ch);
+            $ok = $info['result'] === CURLE_OK && curl_getinfo($ch, CURLINFO_HTTP_CODE) == 200 &&
+                strlen((string)$jpg) > 1000 && substr($jpg, 0, 2) === "\xFF\xD8";
+            curl_multi_remove_handle($multi, $ch);
+            $this->closeCurl($ch);
+            $job = $this->photoJobs[$id];
+            if (!$ok && $job['type'] === 'ring' && $job['tries'] < 2) {
+                $this->photoJobs[$id]['handle'] = null;
+                $this->photoJobs[$id]['after'] = microtime(true) + 1;
+                continue;
+            }
+            unset($this->photoJobs[$id]);
+            $url = $ok ? $this->storePhoto($jpg) : '';
+            if ($url !== '') SQLExec("UPDATE dahuavto_events SET SNAPSHOT='" . DBSafe($url) . "' WHERE ID=" . $id);
+            if ($job['type'] === 'ring' && $id === $this->callEvent) {
+                $this->setProp('lastSnapshot', $url);
+                $this->call['snapshot'] = $url;
+            }
+            $this->notifyTelegram($job['type'], $url, $job['title']);
+            $this->fire($job['method'], $job['params'] + array('snapshot' => $url));
+            foreach ($job['callbacks'] as $callback) {
+                if ($callback === 'onMissed') $this->notifyTelegram('missed', $url);
+                $this->fire($callback, array('snapshot' => $url));
+            }
+        }
+    }
+
+    function callCallback($method, $snapshot)
+    {
+        if (isset($this->photoJobs[$this->callEvent])) {
+            $this->photoJobs[$this->callEvent]['callbacks'][] = $method;
+            return;
+        }
+        if ($method === 'onMissed') $this->notifyTelegram('missed', $snapshot);
+        $this->fire($method, array('snapshot' => $snapshot));
     }
 
     function answerCall()
@@ -1401,7 +1547,7 @@ class dahuavto extends module
         $this->setProp('status', 'talk');
         $this->setProp('lastAnswered', 1);
         $this->addEvent('answer', 'Звонок принят');
-        $this->fire('onAnswer', array('snapshot' => $this->call['snapshot']));
+        $this->callCallback('onAnswer', $this->call['snapshot']);
     }
 
     function endCall()
@@ -1409,15 +1555,16 @@ class dahuavto extends module
         // a door opened during the ring means the visitor was let in: not a missed call
         $answered = $this->call['answered'] || $this->call['opened'];
         $snap = $this->call['snapshot'];
+        $this->setProp('lastOutcome', $this->call['answered'] ? 'answered' : ($this->call['opened'] ? 'opened' : 'missed'));
         $this->resetCall();
         if ($answered) {
-            $this->fire('onHangup', array('snapshot' => $snap));
+            $this->callCallback('onHangup', $snap);
             return;
         }
         $this->addEvent('missed', 'Пропущенный звонок', $snap);
-        $this->notifyTelegram('missed', $snap);
+        
         $this->speak($this->config['SAY_MISSED']);
-        $this->fire('onMissed', array('snapshot' => $snap));
+        $this->callCallback('onMissed', $snap);
     }
 
     function doorOpened($data)
@@ -1442,11 +1589,10 @@ class dahuavto extends module
                 $this->debug('hangup after door open was not accepted by the panel');
             }
         }
-        $snap = $this->saveSnapshot(0);
-        $this->addEvent('door', 'Дверь открыта ' . $how, $snap);
-        $this->notifyTelegram('door', $snap, 'Дверь открыта ' . $how);
+        $title = 'Дверь открыта ' . $how;
+        $id = $this->addEvent('door', $title);
         $this->speak($this->config['SAY_DOOR']);
-        $this->fire('onDoorOpen', array('method' => $method, 'how' => $how, 'snapshot' => $snap));
+        $this->queuePhoto($id, 'door', 'onDoorOpen', array('method' => $method, 'how' => $how), $title);
     }
 
     // ---------------------------------------------------------------
@@ -1456,9 +1602,10 @@ class dahuavto extends module
     function install($data = '')
     {
         parent::install();
+        $this->migratePhotos();
 
         addClass(self::CLASS_NAME);
-        foreach (array('status', 'online', 'linkError', 'lastCall', 'lastAnswered', 'lastSnapshot', 'lastDoorOpen', 'lastDoorMethod') as $p) {
+        foreach (array('status', 'online', 'linkError', 'lastCall', 'lastOutcome', 'lastAnswered', 'lastSnapshot', 'lastDoorOpen', 'lastDoorMethod') as $p) {
             addClassProperty(self::CLASS_NAME, $p);
         }
         $methods = array(
@@ -1471,7 +1618,7 @@ class dahuavto extends module
                 . "include_once(DIR_MODULES . 'dahuavto/dahuavto.class.php');\n"
                 . "\$dv = new dahuavto();\n"
                 . "\$dv->loadConfig();\n"
-                . "\$dv->openDoor(isset(\$params['channel']) ? (int)\$params['channel'] : 1);",
+                . "\$dv->openDoor(isset(\$params['channel']) ? \$params['channel'] : null);",
             'notifyTelegram' => "// service method of the dahuavto module: sends a Telegram message\n"
                 . "include_once(DIR_MODULES . 'dahuavto/dahuavto.class.php');\n"
                 . "\$dv = new dahuavto();\n"
@@ -1487,13 +1634,13 @@ class dahuavto extends module
     function uninstall()
     {
         SQLExec('DROP TABLE IF EXISTS dahuavto_events');
-        $files = glob($this->rootDir() . self::SNAP_DIR . '*.jpg');
+        $files = glob($this->photoDir() . '*.jpg');
         if (is_array($files)) {
             foreach ($files as $f) {
                 @unlink($f);
             }
         }
-        @rmdir($this->rootDir() . self::SNAP_DIR);
+        @rmdir($this->photoDir());
         @unlink($this->diagFile());
         parent::uninstall();
     }

@@ -186,6 +186,7 @@
       <div class="dv-actions" id="dvLocks"></div>
       <div class="dv-actions">
         <button type="button" class="dv-btn" id="dvSnapBtn">Сделать снимок</button>
+        <button type="button" class="dv-btn" id="dvReturn" hidden>Вернуться к звонку</button>
         <button type="button" class="dv-btn" id="dvSayBtn">Проверить озвучку</button>
       </div>
       <div class="dv-msg" id="dvActionMsg" aria-live="polite"></div>
@@ -208,11 +209,13 @@
     <button type="button" class="dv-chip" data-f="link" aria-pressed="false">Связь</button>
   </div>
   <ul class="dv-events" id="dvJournalList"></ul>
+  <p id="loadJournalFresh"></p>
   <div class="dv-empty" id="dvJournalEmpty">Записей такого типа пока нет.</div>
   <div class="dv-foot">Хранятся последние 100 событий, старые удаляются сами.</div>
 </div>
 
 <div id="dvDiag" role="tabpanel" hidden>
+  <p id="loadDiagFresh"></p>
   <div class="dv-diag" id="dvDiagGrid"></div>
   <div class="dv-h">Последние сигналы панели</div>
   <ul class="dv-raw" id="dvDiagRaw"></ul>
@@ -467,13 +470,13 @@
   }
 
   /* visitor picture */
-  var photo = q('dvPhoto'), shown = '', liveBusy = false, manualOver = '';
+  var photo = q('dvPhoto'), shown = '', liveBusy = false, manualOver = '', manualCall = null;
   function showPhoto(url, key) {
     if (key === shown || (shown === 'manual' && key === manualOver)) return;
     manualOver = key;
     var img = new Image();
     img.onload = function () {
-      if (!alive()) return;
+      if (!alive() || manualCall !== null || !state || state.lastSnapshot !== key) return;
       shown = key;
       photo.src = url;
       photo.hidden = false;
@@ -490,7 +493,7 @@
     var img = new Image();
     img.onload = function () {
       liveBusy = false;
-      if (!alive()) return;
+      if (!alive() || manualCall !== null || !state || state.status === 'idle') return;
       shown = 'live';
       photo.src = url;
       photo.hidden = false;
@@ -529,7 +532,7 @@
   }
 
   function renderEvents(list, today) {
-    var key = list.length ? list[0].ID + ':' + list.length : '';
+    var key = today + JSON.stringify(list);
     if (key === eventsKey) return;
     eventsKey = key;
     var ul = q('dvEvents');
@@ -595,13 +598,18 @@
   }
   function loadJournal() {
     getJson(api('events')).then(function (r) {
-      if (!alive() || !r || !r.ok) return;
-      var list = r.events || [], key = (list.length ? list[0].ID : 0) + ':' + list.length + ':' + r.today;
+      if (!alive()) return;
+      if (!r || !r.ok) throw new Error('response');
+      q('loadJournalFresh').textContent = 'Обновлено в ' + new Date().toLocaleTimeString();
+      var list = r.events || [], key = r.today + JSON.stringify(list);
       if (key === journalKey) return;
       journalKey = key;
       journal = list; journalToday = r.today;
       renderJournal();
-    }, function () {});
+    }).catch(function () {
+      var el = q('loadJournalFresh');
+      if (alive() && el && el.textContent.indexOf('Не удалось обновить') !== 0) el.textContent = 'Не удалось обновить. ' + el.textContent;
+    });
   }
   var chips = root.querySelectorAll('.dv-chip');
   for (var c = 0; c < chips.length; c++) {
@@ -628,7 +636,9 @@
   }
   function loadDiag() {
     getJson(api('diag')).then(function (r) {
-      if (!alive() || !r || !r.ok) return;
+      if (!alive()) return;
+      if (!r || !r.ok) throw new Error('response');
+      q('loadDiagFresh').textContent = 'Обновлено в ' + new Date().toLocaleTimeString();
       var g = r.diag || {}, fresh = g.saved && (r.now - g.saved) < 120;
       var rows = [
         ['Версия модуля', r.version],
@@ -638,7 +648,8 @@
         ['Связь с панелью', r.online ? 'есть' : 'нет'],
         ['Соединение держится', (fresh && g.streamSince) ? ago(g.streamSince, r.now).replace(' назад', '') : 'нет данных'],
         ['Переподключений', fresh ? String(Math.max(0, (g.connects || 0) - 1)) : 'нет данных'],
-        ['Последний сигнал панели', fresh ? ago(g.lastData, r.now) : 'нет данных'],
+        ['Последние данные панели', fresh ? ago(g.lastData, r.now) : 'нет данных'],
+        ['Разобранное сообщение или heartbeat', fresh && g.lastParsed ? ago(g.lastParsed, r.now) : 'нет данных'],
         ['Снимков на диске', r.snapshots + ' (' + r.snapshotsKb + ' КБ)'],
         ['Записей в журнале', String(r.events)],
         ['Флажок команды', r.voice && r.voice.enabled ? (r.voice.found ? r.voice.title + ': ' + (r.voice.value ? 'включён' : 'выключен') : 'устройство не найдено') : 'не выбран'],
@@ -662,7 +673,10 @@
         tx.textContent = list[j].code + ' (' + list[j].action + ')';
         li.appendChild(tm); li.appendChild(tx); raw.appendChild(li);
       }
-    }, function () {});
+    }).catch(function () {
+      var el = q('loadDiagFresh');
+      if (alive() && el && el.textContent.indexOf('Не удалось обновить') !== 0) el.textContent = 'Не удалось обновить. ' + el.textContent;
+    });
   }
 
   var locksKey = '';
@@ -697,6 +711,8 @@
 
   var state = null;
   function render(s) {
+    if (manualCall !== null && manualCall !== s.lastCall) manualCall = null;
+    q('dvReturn').hidden = manualCall === null;
     state = s;
     var badge = q('dvBadge'), cls = '', txt = '', prob = '';
     if (!s.enabled) { txt = 'Выключен'; prob = 'Модуль выключен. Включите его на вкладке «Настройки».'; }
@@ -717,12 +733,12 @@
 
     var callWhen = when(s.lastCall, s.today), cap = '';
     if (callWhen) {
-      var res = st === 'ring' ? 'ждёт ответа' : (st === 'talk' ? 'идёт разговор' : (s.lastAnswered ? 'принят' : 'пропущен'));
+      var res = st === 'ring' ? 'ждёт ответа' : (st === 'talk' ? 'идёт разговор' : ({ answered: 'ответили', opened: 'открыли дверь без разговора', missed: 'пропущен', interrupted: 'связь потеряна' }[s.lastOutcome] || (s.lastAnswered ? 'принят' : 'пропущен')));
       q('dvFactCall').textContent = 'Последний звонок: ' + callWhen + ', ' + res + '.';
       cap = callWhen.charAt(0).toUpperCase() + callWhen.substr(1);
     }
     if (st !== 'idle' && shown === 'live') cap = 'Прямой эфир';
-    q('dvCaption').textContent = cap;
+    q('dvCaption').textContent = manualCall !== null ? 'Снимок по запросу' : cap;
     var doorWhen = when(s.lastDoorOpen, s.today);
     if (doorWhen) q('dvFactDoor').textContent = 'Дверь открыта: ' + doorWhen + (s.lastDoorMethod ? ', ' + s.lastDoorMethod : '') + '.';
 
@@ -738,6 +754,10 @@
     if (s.debug) warn.push('Включён отладочный журнал.');
     q('dvWarn').textContent = warn.join(' ');
 
+    if (manualCall !== null) {
+      renderEvents(s.events || [], s.today);
+      return;
+    }
     if (st !== 'idle' && s.online) {
       if (shown === '' && s.lastSnapshot) showPhoto(s.lastSnapshot, s.lastSnapshot);
       if (tab === 'overview') liveFrame();
@@ -790,12 +810,18 @@
   action(q('dvSnapBtn'), 'snapshot', q('dvActionMsg'), null, function (r) {
     var img = new Image();
     img.onload = function () {
+      manualCall = state ? state.lastCall : '';
+      q('dvReturn').hidden = false;
       shown = 'manual';
       photo.src = r.url; photo.hidden = false;
       q('dvPhotoEmpty').hidden = true;
       q('dvCaption').textContent = 'Снимок по запросу';
     };
     img.src = r.url;
+  });
+  q('dvReturn').addEventListener('click', function () {
+    manualCall = null; shown = ''; photo.hidden = true;
+    if (state) render(state);
   });
   photo.addEventListener('click', function () {
     if (!photo.hidden && photo.src) openBox([{ ID: 0, SNAPSHOT: photo.src, TITLE: q('dvCaption').textContent || 'Снимок', ADDED: '' }], 0, '');
